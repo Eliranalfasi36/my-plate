@@ -25,6 +25,10 @@ var Screens = (() => {
     return q > 0 ? `כ-${q} ${f.un === 'ביצה' && q !== 1 ? 'ביצים' : esc(f.un)}` : '';
   }
 
+  // כמה יש במאכל מהרכיב העיקרי של הקבוצה שלו, לפי הכמות בפועל: "28 ג׳ חלבון"
+  const MAIN = { p: 'חלבון', c: 'פחמימה', f: 'שומן' };
+  const main = (cat, m) => MAIN[cat] ? `${m[cat] > 0 && m[cat] < 1 ? 'פחות מ-1' : num(m[cat])} ג׳ ${MAIN[cat]}` : `${num(m.k)} קלוריות`;
+
   /* ---------- היום ---------- */
 
   function plate(sum, t) {
@@ -70,24 +74,26 @@ var Screens = (() => {
       ${open ? `<div class="vary"><button class="line" id="vary" data-a="vary">${icon('shuffle')}גיוון התפריט</button><details id="how"><summary>איך התפריט נבנה?</summary><p>היעדים מחושבים מהפרטים שלך ומתחלקים בין הארוחות. האפליקציה מציעה תפריט ראשון מרשימת המאכלים, ומשם אפשר להחליף מה שרוצים: השינויים נשמרים ועוברים גם ליום הבא. "גיוון התפריט" מציע שילובים אחרים לארוחות שעוד לא נאכלו.</p></details></div>` : ''}
       ${L.map((x, i) => meal(x, i, L)).join('')}
       <section class="extra"><h2>אכלתי משהו אחר</h2><p class="mut">משהו שנאכל מחוץ לתפריט נספר ביעד היומי${S.balance ? ', והארוחות שעוד לא נאכלו מותאמות לפיו' : ''}.</p>
-        ${d.extra.map((x, i) => `<div class="food"><div>${esc(x.n)}<small>${esc(x.g)} גרם, ${num(x.m.k)} קלוריות</small></div><button class="sq" data-a="extraDel" data-v="${i}" aria-label="הסרת ${esc(x.n)}">${icon('x')}</button></div>`).join('')}
+        ${d.extra.map((x, i) => `<div class="food"><div>${esc(x.n)}<small>${esc(x.g)} ג׳, ${num(x.m.k)} קלוריות, חלבון ${num(x.m.p)}, פחמימה ${num(x.m.c)}, שומן ${num(x.m.f)} ג׳</small></div><button class="sq" data-a="extraDel" data-v="${i}" aria-label="הסרת ${esc(x.n)}">${icon('x')}</button></div>`).join('')}
         <button class="line wide" id="openExtra" data-a="sheetExtra">${icon('plus')}הוספת משהו שאכלתי</button></section></div>`;
   }
 
   function meal(x, i, L) {
-    const { m, s, goal: t } = x, count = L.length, editable = ui.date >= Store.today(), later = S.balance && editable && L.slice(i + 1).some(y => !y.m.eaten), open = ui.open === i, tot = Store.mealTotal(x), name = Store.mealName(i, count);
-    const list = m.eaten ? m.eaten.map(e => ({ n: e.n, g: e.g })) : s.items.map(e => ({ n: e.food.n, g: e.g, cat: e.cat }));
-    const short = list.filter(e => e.g > 0).map(e => `<span class="it"${e.cat ? ` style="--k:var(--${esc(e.cat)})"` : ''}>${esc(e.n)} <b>${esc(e.g)} ג׳</b></span>`).join('');
+    const { m, s, goal: t } = x, count = L.length, editable = ui.date >= Store.today(), reached = ui.date <= Store.today(), later = S.balance && editable && L.slice(i + 1).some(y => !y.m.eaten), open = ui.open === i, tot = Store.mealTotal(x), name = Store.mealName(i, count);
+    const list = m.eaten ? m.eaten : s.items.map(e => ({ n: e.food.n, g: e.g, cat: e.cat, m: e.m }));
+    const order = Object.keys(CATS), short = list.filter(e => e.g > 0).sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat)).map(e => `<span class="it"${e.cat ? ` style="--k:var(--${esc(e.cat)})"` : ''}>${esc(e.n)} <b>${esc(e.g)} ג׳</b><small>${main(e.cat, e.m)}</small></span>`).join('');
     const gap = m.eaten || Math.abs(s.left) <= slack(t) ? '' : s.left > 0 ? `נשארו עוד ${num(s.left)}` : `${num(-s.left)} מעל החלק שלה`;
     return `<article class="meal ${m.eaten ? 'done' : ''} ${open ? 'open' : ''}" id="meal${i}">
       <h3 class="headwrap"><button class="head" id="mh${i}" data-a="open" data-v="${i}" aria-expanded="${open}"><span class="mname">${name}${m.eaten ? `<span class="tick">${icon('check')}נאכל</span>` : ''}</span><span class="kcal"><b>${num(tot.k)}</b> קלוריות${gap ? `<em>${gap}</em>` : ''}</span>${icon('down')}${open && !m.eaten ? '' : `<span class="sum">${short || 'עוד לא נבחרו מאכלים'}</span>`}${x.moved ? '<span class="moved">הותאמה לפי הארוחות הקודמות</span>' : ''}</button></h3>
-      ${!open ? '' : m.eaten ? `<div class="row pad"><button class="line" data-a="uneat" data-v="${i}">ביטול הסימון ועריכה</button></div>` : `
-      <div class="row acts"><button class="go" id="add${i}" data-a="sheetMeal" data-m="${i}">${icon('plus')}הוספה לארוחה</button><button class="line" id="sug${i}" data-a="suggest" data-v="${i}">${icon('shuffle')}הצעה אחרת</button></div>
+      ${m.eaten ? `<div class="row quick"><button class="line" id="un${i}" data-a="uneat" data-v="${i}">${icon('edit')}תיקון או ביטול</button></div>`
+      : !open ? `<div class="row quick">${reached ? `<button class="go" id="eat${i}" data-a="eat" data-v="${i}" aria-label="אכלתי את ${name}">${icon('check')}אכלתי</button>` : ''}<button class="line" id="ch${i}" data-a="open" data-v="${i}" aria-label="שינוי ${name}">${icon('edit')}שינוי</button></div>` : `
+      <div class="row acts"><button class="line" id="add${i}" data-a="sheetMeal" data-m="${i}">${icon('plus')}הוספה לארוחה</button><button class="line" id="sug${i}" data-a="suggest" data-v="${i}">${icon('shuffle')}הצעה אחרת</button></div>
       ${Object.keys(CATS).map(c => group(x, i, c)).join('')}
       ${status(s, t, later)}
-      <p class="totals">חלבון ${num(tot.p)} ג׳, פחמימה ${num(tot.c)} ג׳, שומן ${num(tot.f)} ג׳. יעד הארוחה ${num(t.k)} קלוריות.</p>
       ${editable ? size(i, m.adj || 0, later) : ''}
-      <div class="row pad"><button class="go" id="eat${i}" data-a="eat" data-v="${i}">${icon('check')}אכלתי את זה</button>${s.items.length ? `<button class="line" id="sv${i}" data-a="dishName" data-m="${i}">שמירה כמנה</button>` : ''}</div>`}</article>`;
+      ${s.items.length ? `<button class="link" id="sv${i}" data-a="dishName" data-m="${i}">שמירה כמנה, לשימוש חוזר</button>` : ''}
+      <div class="mealbar"><div class="mbsum"><b>${num(tot.k)} קלוריות</b><small>חלבון ${num(tot.p)}, פחמימה ${num(tot.c)}, שומן ${num(tot.f)}</small><small>השינויים נשמרים לבד</small></div>
+        <button class="line" id="cl${i}" data-a="open" data-v="${i}">${reached ? 'סגירה' : 'סיום'}</button>${reached ? `<button class="go" id="eat${i}" data-a="eat" data-v="${i}">${icon('check')}אכלתי</button>` : ''}</div>`}</article>`;
   }
 
   const slack = t => Math.max(15, t.k * .04);
@@ -119,14 +125,14 @@ var Screens = (() => {
     const picked = i => {
       const f = i.food, raw = m.items.find(z => z.id === i.id && z.cat === c), both = f.s.r && f.s.c, k = `${mi}${c}${esc(f.id)}`;
       const info = [units(f, i.g), raw.h ? 'חצי מהכמות' : i.auto || c === 'v' ? '' : 'כמות קבועה', i.g > 0 ? '' : 'אין לו מקום בארוחה'].filter(Boolean).join(', ');
-      return `<div class="on" id="on${k}"><div class="name">${esc(f.n)}${!both && stateName(f) ? ` <span class="mut">${stateName(f)}</span>` : ''}${info ? `<small>${info}</small>` : ''}</div>
+      return `<div class="on" id="on${k}"><div class="name">${esc(f.n)}${!both && stateName(f) ? ` <span class="mut">${stateName(f)}</span>` : ''}<small class="nut">${main(c, i.m)}${c === 'v' ? '' : `, ${num(i.m.k)} קלוריות`}</small>${info ? `<small>${info}</small>` : ''}</div>
         <label class="grams"><input id="g${k}" data-g ${data(f)} inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="4" value="${esc(raw.g ?? i.g)}" aria-label="כמות ${esc(f.n)} בגרמים"><span>ג׳</span></label>
         <button class="sq" data-a="drop" ${data(f)} aria-label="הסרת ${esc(f.n)}">${icon('x')}</button>
         ${both || raw.h || (!i.auto && c !== 'v') ? `<div class="row opts">${both ? seg('state', 'איך שוקלים', [['r', STATES.r], ['c', STATES.c]], i.st, data(f)) : ''}${!i.auto && c !== 'v' ? `<button class="link" data-a="auto" ${data(f)}>להתאים לבד</button>` : ''}</div>` : ''}</div>`;
     };
     const swap = ({ f, fav }) => {
-      const g = E.preview(t, Store.live(m), f, c, Store.stateOf(f), Store.get);
-      return `<button class="chip" id="pk${mi}${c}${esc(f.id)}" data-a="tap" ${data(f)}><span>${esc(f.n)}${fav ? ' <i aria-label="מועדף">★</i>' : ''}</span><b>${g > 0 ? g + ' ג׳' : 'אין מקום'}</b></button>`;
+      const st = Store.stateOf(f), g = E.preview(t, Store.live(m), f, c, st, Store.get);
+      return `<button class="chip" id="pk${mi}${c}${esc(f.id)}" data-a="tap" ${data(f)}><span>${esc(f.n)}${fav ? ' <i aria-label="מועדף">★</i>' : ''}</span><b>${g > 0 ? `${g} ג׳ <small>${main(c, E.macro(E.vals(f, st), g))}</small>` : 'אין מקום'}</b></button>`;
     };
     return `<div class="grp" id="grp${key}" style="--k:var(--${c})"><div class="grphead"><h4>${CATS[c]}</h4><button class="sq" id="plus${key}" data-a="sheetMeal" data-m="${mi}" data-c="${c}" aria-label="הוספה לקבוצת ${CATS[c]}">${icon('plus')}</button></div>
       ${chosen.map(picked).join('')}
@@ -140,7 +146,7 @@ var Screens = (() => {
     const row = ({ id, fav }) => {
       const f = Store.get(id), v = E.vals(f, Store.stateOf(f));
       return `<div class="food" id="f${esc(id)}"><button class="star" data-a="fav" data-id="${esc(id)}" aria-pressed="${!!fav}" aria-label="מועדף: ${esc(f.n)}">${fav ? '★' : '☆'}</button>
-        <div>${esc(f.n)} <span class="mut">${stateName(f)}</span>${Store.banned(f.n) ? ' <b class="sm">מוסתר, לפי מה שסומן שלא אוכלים</b>' : ''}<small>${num(v[0])} קלוריות, חלבון ${esc(v[1])}, שומן ${esc(v[2])}, פחמימה ${esc(v[3])}</small></div>
+        <div>${esc(f.n)} <span class="mut">${stateName(f)}</span>${Store.banned(f.n) ? ' <b class="sm">מוסתר, לפי מה שסומן שלא אוכלים</b>' : ''}<small>ל-100 ג׳: ${num(v[0])} קלוריות, חלבון ${esc(v[1])}, פחמימה ${esc(v[3])}, שומן ${esc(v[2])}</small></div>
         <button class="sq" id="ed${esc(id)}" data-a="foodEdit" data-id="${esc(id)}" aria-label="עריכת ${esc(f.n)}">${icon('edit')}</button><button class="sq" data-a="foodDel" data-id="${esc(id)}" aria-label="הסרת ${esc(f.n)} מהרשימה">${icon('x')}</button></div>`;
     };
     return `${header('המאכלים שלי', 'המאכלים שכאן מוצעים בארוחות. כוכב מעלה מאכל לראש הרשימה ומגדיל את הסיכוי שיופיע בהצעות.')}<div class="in">
@@ -203,5 +209,5 @@ var Screens = (() => {
       <section><h2>הדרכה</h2><button class="line" data-a="tourStart">הדרכה מחדש</button><p class="mut">סיור קצר על המסך. הנתונים לא משתנים.</p></section></div>`;
   }
 
-  return { esc, num, icon, seg, header, units, stateName, dayScreen, foodsScreen, settingsScreen, dishText, bodyField, nameField, medBox, totals, notes, avoidBox, weigh, restoreBox, ACTIVITY, GOALS, LIMITS, MINOR };
+  return { esc, num, icon, seg, header, units, main, stateName, dayScreen, foodsScreen, settingsScreen, dishText, bodyField, nameField, medBox, totals, notes, avoidBox, weigh, restoreBox, ACTIVITY, GOALS, LIMITS, MINOR };
 })();

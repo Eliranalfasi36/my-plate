@@ -1,6 +1,6 @@
 // החלונות שעולים מלמטה. כל חלון הוא שכבה ב-ui.layers: {type, ...}. מחזירים HTML בלבד.
 var Sheet = (() => {
-  const E = Engine, { S, ui, CATS } = Store, { esc, num, icon, seg, units, stateName } = Screens;
+  const E = Engine, { S, ui, CATS } = Store, { esc, num, icon, seg, units, main, stateName } = Screens;
 
   /* ---------- המאגר ---------- */
 
@@ -95,13 +95,13 @@ var Sheet = (() => {
   function row(f, L, ctx) {
     const v = E.vals(f, Store.stateOf(f)), name = `${esc(f.n)}${stateName(f) ? ` <span class="mut">${stateName(f)}</span>` : ''}`;
     const line = (on, sub, amount, act) => `<button class="res ${on ? 'added' : ''}" id="r${esc(f.id)}" data-a="row" data-id="${esc(f.id)}" ${L.to === 'extra' ? '' : `aria-pressed="${on}"`} style="--k:var(--${f.cat})"><span class="rname">${name}<small>${sub}</small></span><span class="ramt">${amount}</span><span class="rbtn">${act}</span></button>`;
-    const per = `<i class="dot"></i>${CATS[f.cat]}, ${num(v[0])} קלוריות ל-100 ג׳`;
+    const per = `<i class="dot"></i>${f.cat === 'v' ? CATS.v + ', ' : main(f.cat, E.macro(v, 100)) + ' ו-'}${num(v[0])} קלוריות ל-100 ג׳`;
     if (L.to === 'extra') return line(false, per, '', icon('plus'));
     if (L.to === 'list') return Store.inList(f.id) ? line(true, 'ברשימה שלך', '', L.added.includes(f.id) ? 'הסרה' : icon('check')) : line(false, per, '', icon('plus'));
     const inMeal = ctx.s.items.find(i => i.id === f.id);
-    if (inMeal) return line(true, `נמצא בארוחה${units(f, inMeal.g) ? ', ' + units(f, inMeal.g) : ''}`, `<b>${inMeal.g} ג׳</b>`, 'הסרה');
+    if (inMeal) return line(true, `נמצא בארוחה${units(f, inMeal.g) ? ', ' + units(f, inMeal.g) : ''}`, `<b>${inMeal.g} ג׳</b>${main(inMeal.cat, inMeal.m)}`, 'הסרה');
     const plan = Store.planAdd(Store.aim(ctx, f.cat), Store.live(ctx.m), f), out = plan.out.map(id => lookup(id)?.n).filter(Boolean);
-    return line(false, per + (out.length ? `<span class="warn">יחליף את ${esc(out.join(', '))}</span>` : ''), plan.g > 0 ? `<b>${plan.g} ג׳</b>${units(f, plan.g)}` : 'אין מקום', icon('plus'));
+    return line(false, per + (out.length ? `<span class="warn">יחליף את ${esc(out.join(', '))}</span>` : ''), plan.g > 0 ? `<b>${plan.g} ג׳</b>${main(f.cat, E.macro(v, plan.g))}` : 'אין מקום', icon('plus'));
   }
 
   function dishes(list) {
@@ -151,7 +151,7 @@ var Sheet = (() => {
     const quick = f.u ? [1, 2, 3].map(q => [q * f.u, units(f, q * f.u).replace('כ-', '')]) : [50, 100, 150, 200].map(x => [x, x + ' ג׳']);
     return frame('amount', 'כמה נאכל?', `<div class="sbody"><p><b>${esc(f.n)}</b> ${stateName(f)}</p><label><span>כמות בגרמים</span><input id="amt" data-amt inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="4" value="${esc(L.g)}"></label>
       <div class="row">${quick.map(([x, l]) => `<button class="line" data-a="amountSet" data-v="${x}" aria-pressed="${g === x}">${l}</button>`).join('')}</div>
-      <p role="status">${g > 0 ? `${num(v[0] * g / 100)} קלוריות, ${num(v[1] * g / 100)} גרם חלבון` : ''}</p>${L.err ? `<p class="note bad" role="alert">${L.err}</p>` : ''}</div>`,
+      <p role="status">${g > 0 ? `${num(v[0] * g / 100)} קלוריות, חלבון ${num(v[1] * g / 100)}, פחמימה ${num(v[3] * g / 100)}, שומן ${num(v[2] * g / 100)} גרם` : ''}</p>${L.err ? `<p class="note bad" role="alert">${L.err}</p>` : ''}</div>`,
       { foot: '<button class="go wide" data-a="amountSave">הוספה ליום</button>' });
   }
 

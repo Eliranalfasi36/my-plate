@@ -93,7 +93,7 @@ var Engine = (() => {
   function guess(v) {
     const [k, p, f, c] = v;
     if (k < 50 && p < 5 && f < 2) return 'v';
-    const e = { p: p * 4 * 1.4, f: f * 9, c: c * 4 };
+    const e = { p: p * 8.4, f: f * 9, c: c * 4 };
     return Object.keys(e).sort((a, b) => e[b] - e[a])[0];
   }
 

@@ -221,11 +221,15 @@ if (typeof Guide === 'undefined') {
     },
     eat(v) {
       const x = Store.calc(Store.day())[v], date = ui.date;
-      x.m.eaten = x.s.items.filter(i => i.g > 0).map(i => ({ n: i.food.n, g: i.g, m: i.m }));
+      x.m.eaten = x.s.items.filter(i => i.g > 0).map(i => ({ n: i.food.n, g: i.g, cat: i.cat, m: i.m }));
       ui.open = -1; ui.focus = 'mh' + v;
       toast(`${Store.mealName(+v, S.days[date].meals.length)} סומנה כנאכלה.`, () => { mealAt(v, date).eaten = null; });
     },
-    uneat(v) { mealAt(v).eaten = null; },
+    uneat(v) {
+      mealAt(v).eaten = null;
+      ui.open = +v; ui.focus = 'mh' + v;
+      toast('הסימון בוטל. אחרי התיקון לוחצים שוב על "אכלתי".');
+    },
     suggest(v) {
       const items = Store.suggestMeal(+v);
       if (!items) return toast('לא נמצא צירוף מתאים ברשימה שלך. אפשר להוסיף עוד מאכלים לרשימה.');
@@ -440,7 +444,10 @@ if (typeof Guide === 'undefined') {
     }
     if (Guide.active() && ui.layers.length === count && ['tap', 'open', 'eat', 'vary'].includes(name)) Guide.did(name, amounts);
     draw();
-    if (at !== null && !Guide.active()) scrollBy(0, b.getBoundingClientRect().top - at); // הכותרת שנלחצה נשארת במקום
+    if (Guide.active()) return;
+    const head = name === 'open' || name === 'eat' || name === 'uneat' ? $('mh' + d.v) : null;
+    if (head && head === b) scrollBy(0, head.getBoundingClientRect().top - at); // הכותרת שנלחצה נשארת במקום
+    else if (head) { const y = head.getBoundingClientRect().top; if (ui.open === +d.v || y < 0 || y > innerHeight * .6) scrollBy(0, y - 12); } // הכפתור היה במקום אחר: הולכים לארוחה
   }
 
   /* ---------- הקלדה ---------- */

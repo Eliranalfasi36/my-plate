@@ -1,6 +1,6 @@
 // עבודה בלי רשת: קודם מהרשת, ואם אין, מהעותק השמור.
 // בכל עדכון של הקבצים מעלים כאן את המספר, וגם את v= ב-index.html.
-const CACHE = 'plate-v3';
+const CACHE = 'plate-v4';
 const FILES = ['./', 'index.html', 'styles.css', 'staples.js', 'engine.js', 'balance.js', 'suggest.js', 'store.js', 'profiles.js', 'screens.js', 'sheet.js', 'guide.js', 'app.js', 'foods.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const plain = url => url.split(/[?#]/)[0]; // בלי ?v=, כדי שיהיה עותק אחד לכל קובץ
 
